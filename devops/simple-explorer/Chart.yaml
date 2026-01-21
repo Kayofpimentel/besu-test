@@ -1,0 +1,6 @@
+apiVersion: v2
+name: simple-explorer
+description: A simple web-based Ethereum blockchain explorer
+type: application
+version: 0.1.1
+appVersion: "1.0.0"

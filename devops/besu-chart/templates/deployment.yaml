@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "besu.fullname" . }}
+  labels:
+    {{- include "besu.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "besu.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "besu.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: besu
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: rpc
+              containerPort: {{ .Values.besu.rpc.port }}
+              protocol: TCP
+            - name: ws
+              containerPort: {{ .Values.besu.ws.port }}
+              protocol: TCP
+            - name: p2p
+              containerPort: {{ .Values.besu.p2p.port }}
+              protocol: TCP
+            {{- if .Values.besu.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.besu.metrics.port }}
+              protocol: TCP
+            {{- end }}
+          command:
+            - /opt/besu/bin/besu
+            - --config-file=/opt/besu/config/config.toml
+            {{- range .Values.besu.extraArgs }}
+            - {{ . }}
+            {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /opt/besu/config
+            {{- if .Values.persistence.enabled }}
+            - name: data
+              mountPath: /opt/besu/data
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "besu.fullname" . }}-config
+        {{- if .Values.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "besu.fullname" . }}-pvc
+        {{- end }}

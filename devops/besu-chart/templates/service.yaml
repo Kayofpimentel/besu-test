@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "besu.fullname" . }}
+  labels:
+    {{- include "besu.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - name: rpc
+      port: {{ .Values.service.ports.rpc }}
+      targetPort: {{ .Values.besu.rpc.port }}
+      protocol: TCP
+    - name: ws
+      port: {{ .Values.service.ports.ws }}
+      targetPort: {{ .Values.besu.ws.port }}
+      protocol: TCP
+    - name: p2p
+      port: {{ .Values.service.ports.p2p }}
+      targetPort: {{ .Values.besu.p2p.port }}
+      protocol: TCP
+    {{- if .Values.besu.metrics.enabled }}
+    - name: metrics
+      port: {{ .Values.service.ports.metrics }}
+      targetPort: {{ .Values.besu.metrics.port }}
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "besu.selectorLabels" . | nindent 4 }}

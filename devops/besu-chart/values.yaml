@@ -1,0 +1,86 @@
+# Default values for besu chart
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Besu image configuration
+image:
+  repository: hyperledger/besu
+  tag: "24.1.0"
+  pullPolicy: IfNotPresent
+
+# Besu node configuration
+besu:
+  # Network to join (mainnet, goerli, dev, etc.)
+  network: dev
+  # Node mode (full, light, archive)
+  syncMode: FAST
+  # Enable mining (for dev network)
+  miner:
+    enabled: true
+    coinbase: "0x0000000000000000000000000000000000000000"
+  # RPC configuration
+  rpc:
+    enabled: true
+    port: 8545
+    host: "0.0.0.0"
+  # WebSocket configuration
+  ws:
+    enabled: true
+    port: 8546
+    host: "0.0.0.0"
+  # Metrics configuration
+  metrics:
+    enabled: false
+    port: 9545
+    host: "0.0.0.0"
+  # P2P configuration
+  p2p:
+    port: 30303
+    host: "0.0.0.0"
+  # Additional Besu arguments
+  extraArgs: []
+
+# Kubernetes deployment configuration
+replicaCount: 1
+
+# Service configuration
+service:
+  type: ClusterIP
+  ports:
+    rpc: 8545
+    ws: 8546
+    p2p: 30303
+    metrics: 9545
+
+# Persistence configuration
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 10Gi
+  # storageClass: ""
+
+# Resource limits and requests
+resources:
+  limits:
+    cpu: 1000m
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 1Gi
+
+# Node selector, tolerations, and affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Security context
+securityContext: {}
+  # runAsUser: 1000
+  # runAsGroup: 1000
+  # fsGroup: 1000
+
+# Pod security context
+podSecurityContext: {}
+  # runAsUser: 1000
+  # runAsGroup: 1000
+  # fsGroup: 1000

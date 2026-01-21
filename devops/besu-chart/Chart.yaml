@@ -1,0 +1,17 @@
+apiVersion: v2
+name: besu
+description: A Helm chart for Hyperledger Besu Ethereum client
+type: application
+version: 0.1.0
+appVersion: "24.1.0"
+keywords:
+  - ethereum
+  - blockchain
+  - besu
+  - hyperledger
+home: https://besu.hyperledger.org/
+sources:
+  - https://github.com/hyperledger/besu
+maintainers:
+  - name: Hyperledger Besu
+    email: besu@lists.hyperledger.org

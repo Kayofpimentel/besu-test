@@ -1,0 +1,353 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "simple-explorer.fullname" . }}-html
+  labels:
+    {{- include "simple-explorer.labels" . | nindent 4 }}
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{{ .Values.explorer.networkName }} - Simple Explorer</title>
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                max-width: 1200px;
+                margin: 0 auto;
+                padding: 20px;
+                background-color: #f5f5f5;
+            }
+            .container {
+                background: white;
+                padding: 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            }
+            h1 {
+                color: #333;
+                text-align: center;
+            }
+            .info-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                gap: 20px;
+                margin: 20px 0;
+            }
+            .info-card {
+                background: #f8f9fa;
+                padding: 15px;
+                border-radius: 5px;
+                border-left: 4px solid #007bff;
+            }
+            .info-card h3 {
+                margin-top: 0;
+                color: #495057;
+            }
+            .status {
+                padding: 5px 10px;
+                border-radius: 3px;
+                font-weight: bold;
+            }
+            .status.connected {
+                background-color: #d4edda;
+                color: #155724;
+            }
+            .status.disconnected {
+                background-color: #f8d7da;
+                color: #721c24;
+            }
+            button {
+                background: #007bff;
+                color: white;
+                border: none;
+                padding: 10px 20px;
+                border-radius: 5px;
+                cursor: pointer;
+                margin: 5px;
+            }
+            button:hover {
+                background: #0056b3;
+            }
+            input {
+                padding: 8px;
+                margin: 5px;
+                border: 1px solid #ddd;
+                border-radius: 3px;
+                width: 300px;
+            }
+            #results {
+                margin-top: 20px;
+                padding: 15px;
+                background: #f8f9fa;
+                border-radius: 5px;
+                white-space: pre-wrap;
+                font-family: monospace;
+                max-height: 400px;
+                overflow-y: auto;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>{{ .Values.explorer.networkName }}</h1>
+            <p><strong>Chain ID:</strong> {{ .Values.explorer.chainId }}</p>
+            <p><strong>RPC URL:</strong> {{ .Values.rpcUrl }}</p>
+
+            <div class="info-grid">
+                <div class="info-card">
+                    <h3>Connection Status</h3>
+                    <div id="connectionStatus" class="status disconnected">Checking...</div>
+                </div>
+                <div class="info-card">
+                    <h3>Latest Block</h3>
+                    <div id="latestBlock">-</div>
+                </div>
+                <div class="info-card">
+                    <h3>Gas Price</h3>
+                    <div id="gasPrice">-</div>
+                </div>
+                <div class="info-card">
+                    <h3>Network ID</h3>
+                    <div id="networkId">-</div>
+                </div>
+            </div>
+
+            <h2>Quick Actions</h2>
+            <button onclick="getBlockNumber()">Get Latest Block Number</button>
+            <button onclick="getBlockInfo()">Get Latest Block Info</button>
+            <button onclick="getClientVersion()">Get Client Version</button>
+            <button onclick="getChainId()">Get Chain ID</button>
+            <br><br>
+            <input type="text" id="blockInput" placeholder="Enter block number or hash">
+            <button onclick="getBlockByNumber()">Get Block by Number/Hash</button>
+            <br><br>
+            <input type="text" id="txInput" placeholder="Enter transaction hash">
+            <button onclick="getTransaction()">Get Transaction</button>
+
+            <h2>Results</h2>
+            <div id="results">Click buttons above to interact with the blockchain...</div>
+        </div>
+
+        <script>
+            let isConnected = false;
+
+            const RAW_RPC_URL = '{{ .Values.rpcUrl }}';
+
+            function resolveRpcUrl(raw) {
+                if (typeof raw === 'string' && raw.startsWith('/')) {
+                    return window.location.origin + raw;
+                }
+                return raw;
+            }
+
+            const RPC_URL = resolveRpcUrl(RAW_RPC_URL);
+
+            function hexToInt(hex) {
+                if (typeof hex !== 'string') return NaN;
+                return parseInt(hex.startsWith('0x') ? hex.slice(2) : hex, 16);
+            }
+
+            function intToHex(n) {
+                if (typeof n === 'string') return n;
+                return '0x' + Number(n).toString(16);
+            }
+
+            async function rpcCall(method, params = []) {
+                const body = {
+                    jsonrpc: '2.0',
+                    id: Date.now(),
+                    method,
+                    params
+                };
+
+                const resp = await fetch(RPC_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                const text = await resp.text();
+                let json;
+                try {
+                    json = text ? JSON.parse(text) : null;
+                } catch (e) {
+                    throw new Error(`Invalid JSON response (HTTP ${resp.status}): ${text || '(empty)'}`);
+                }
+
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}: ${text || '(empty)'}`);
+                }
+
+                if (!json || typeof json !== 'object') {
+                    throw new Error(`Invalid JSON-RPC response: ${text || '(empty)'}`);
+                }
+
+                // Basic JSON-RPC 2.0 shape validation
+                if (json.jsonrpc !== '2.0' || !('id' in json) || (!('result' in json) && !('error' in json))) {
+                    throw new Error(`Invalid JSON-RPC response shape: ${text || '(empty)'}`);
+                }
+
+                if (json.error) {
+                    throw new Error(`JSON-RPC error: ${json.error.message || JSON.stringify(json.error)}`);
+                }
+
+                return json.result;
+            }
+
+            async function initWeb3() {
+                try {
+                    // Test connection using standard RPC methods
+                    const networkId = await rpcCall('net_version');
+                    isConnected = true;
+
+                    document.getElementById('connectionStatus').className = 'status connected';
+                    document.getElementById('connectionStatus').textContent = 'Connected';
+                    document.getElementById('networkId').textContent = networkId;
+
+                    // Update latest block and gas price
+                    updateNetworkInfo();
+
+                    document.getElementById('results').textContent = 'Successfully connected to {{ .Values.explorer.networkName }}!\n\nNetwork ID: ' + networkId;
+
+                } catch (error) {
+                    console.error('Failed to connect:', error);
+                    document.getElementById('connectionStatus').className = 'status disconnected';
+                    document.getElementById('connectionStatus').textContent = 'Failed to connect';
+                    document.getElementById('results').textContent = 'Failed to connect to blockchain: ' + error.message;
+                }
+            }
+
+            async function updateNetworkInfo() {
+                if (!isConnected) return;
+
+                try {
+                    const blockHex = await rpcCall('eth_blockNumber');
+                    document.getElementById('latestBlock').textContent = hexToInt(blockHex);
+
+                    const gasPriceHex = await rpcCall('eth_gasPrice');
+                    // Display in wei (hex->int) since we don't have big-number formatting here
+                    document.getElementById('gasPrice').textContent = gasPriceHex;
+                } catch (error) {
+                    console.error('Failed to update network info:', error);
+                }
+            }
+
+            async function getBlockNumber() {
+                if (!isConnected) {
+                    document.getElementById('results').textContent = 'Not connected to blockchain';
+                    return;
+                }
+
+                try {
+                    const blockHex = await rpcCall('eth_blockNumber');
+                    document.getElementById('results').textContent = 'Latest Block Number: ' + hexToInt(blockHex) + ' (' + blockHex + ')';
+                    updateNetworkInfo();
+                } catch (error) {
+                    document.getElementById('results').textContent = 'Error getting block number: ' + error.message;
+                }
+            }
+
+            async function getBlockInfo() {
+                if (!isConnected) {
+                    document.getElementById('results').textContent = 'Not connected to blockchain';
+                    return;
+                }
+
+                try {
+                    const latestBlock = await rpcCall('eth_getBlockByNumber', ['latest', true]);
+                    document.getElementById('results').textContent = JSON.stringify(latestBlock, null, 2);
+                } catch (error) {
+                    document.getElementById('results').textContent = 'Error getting block info: ' + error.message;
+                }
+            }
+
+            async function getClientVersion() {
+                if (!isConnected) {
+                    document.getElementById('results').textContent = 'Not connected to blockchain';
+                    return;
+                }
+
+                try {
+                    const v = await rpcCall('web3_clientVersion');
+                    document.getElementById('results').textContent = 'Client Version:\n' + v;
+                } catch (error) {
+                    document.getElementById('results').textContent = 'Error getting client version: ' + error.message;
+                }
+            }
+
+            async function getChainId() {
+                if (!isConnected) {
+                    document.getElementById('results').textContent = 'Not connected to blockchain';
+                    return;
+                }
+
+                try {
+                    const chainIdHex = await rpcCall('eth_chainId');
+                    document.getElementById('results').textContent = 'Chain ID: ' + hexToInt(chainIdHex) + ' (' + chainIdHex + ')';
+                } catch (error) {
+                    document.getElementById('results').textContent = 'Error getting chainId: ' + error.message;
+                }
+            }
+
+            async function getBlockByNumber() {
+                if (!isConnected) {
+                    document.getElementById('results').textContent = 'Not connected to blockchain';
+                    return;
+                }
+
+                const blockInput = document.getElementById('blockInput').value.trim();
+                if (!blockInput) {
+                    document.getElementById('results').textContent = 'Please enter a block number or hash';
+                    return;
+                }
+
+                try {
+                    let block;
+                    if (blockInput.startsWith('0x') && blockInput.length === 66) {
+                        block = await rpcCall('eth_getBlockByHash', [blockInput, true]);
+                    } else {
+                        const asNumber = Number(blockInput);
+                        if (!Number.isFinite(asNumber)) {
+                            throw new Error('Block number must be a number or a 0x... block hash');
+                        }
+                        block = await rpcCall('eth_getBlockByNumber', [intToHex(asNumber), true]);
+                    }
+                    document.getElementById('results').textContent = JSON.stringify(block, null, 2);
+                } catch (error) {
+                    document.getElementById('results').textContent = 'Error getting block: ' + error.message;
+                }
+            }
+
+            async function getTransaction() {
+                if (!isConnected) {
+                    document.getElementById('results').textContent = 'Not connected to blockchain';
+                    return;
+                }
+
+                const txInput = document.getElementById('txInput').value.trim();
+                if (!txInput) {
+                    document.getElementById('results').textContent = 'Please enter a transaction hash';
+                    return;
+                }
+
+                try {
+                    const tx = await rpcCall('eth_getTransactionByHash', [txInput]);
+                    document.getElementById('results').textContent = JSON.stringify(tx, null, 2);
+                } catch (error) {
+                    document.getElementById('results').textContent = 'Error getting transaction: ' + error.message;
+                }
+            }
+
+            // Initialize Web3 when page loads
+            window.onload = initWeb3;
+
+            // Update network info every 10 seconds
+            setInterval(updateNetworkInfo, 10000);
+        </script>
+    </body>
+    </html>

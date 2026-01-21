@@ -1,0 +1,59 @@
+# Default values for simple-explorer chart
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Nginx image configuration
+image:
+  repository: nginx
+  tag: "alpine"
+  pullPolicy: IfNotPresent
+
+# Public RPC URL used by the browser (served by nginx).
+# Default is a same-origin proxy so your browser doesn't need to resolve Kubernetes DNS.
+rpcUrl: "/rpc"
+
+# Internal Besu RPC endpoint (reachable from inside the cluster).
+besuRpcUrl: "http://besu.besu-network.svc.cluster.local:8545"
+
+# Simple explorer configuration
+explorer:
+  # Port for the web interface
+  port: 80
+  # Network name
+  networkName: "Besu Dev Network"
+  # Chain ID
+  chainId: "1337"
+
+# Kubernetes deployment configuration
+replicaCount: 1
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 80
+
+# Resource limits and requests
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# Node selector, tolerations, and affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Security context
+securityContext: {}
+  # runAsUser: 101
+  # runAsGroup: 101
+  # fsGroup: 101
+
+# Pod security context
+podSecurityContext: {}
+  # runAsUser: 101
+  # runAsGroup: 101
+  # fsGroup: 101

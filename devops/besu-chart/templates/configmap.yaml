@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "besu.fullname" . }}-config
+  labels:
+    {{- include "besu.labels" . | nindent 4 }}
+data:
+  config.toml: |
+    # Besu Configuration
+    # Network configuration
+    network="{{ .Values.besu.network }}"
+    sync-mode="{{ .Values.besu.syncMode }}"
+
+    # Mining configuration
+    {{- if .Values.besu.miner.enabled }}
+    miner-enabled=true
+    miner-coinbase="{{ .Values.besu.miner.coinbase }}"
+    {{- end }}
+
+    # RPC configuration
+    {{- if .Values.besu.rpc.enabled }}
+    rpc-http-enabled=true
+    rpc-http-host="{{ .Values.besu.rpc.host }}"
+    rpc-http-port={{ .Values.besu.rpc.port }}
+    rpc-http-api=["ETH","NET","WEB3","ADMIN","CLIQUE","IBFT","PERM","DEBUG"]
+    {{- end }}
+
+    # WebSocket configuration
+    {{- if .Values.besu.ws.enabled }}
+    rpc-ws-enabled=true
+    rpc-ws-host="{{ .Values.besu.ws.host }}"
+    rpc-ws-port={{ .Values.besu.ws.port }}
+    rpc-ws-api=["ETH","NET","WEB3","ADMIN","CLIQUE","IBFT","PERM","DEBUG"]
+    {{- end }}
+
+    # Metrics configuration
+    {{- if .Values.besu.metrics.enabled }}
+    metrics-enabled=true
+    metrics-host="{{ .Values.besu.metrics.host }}"
+    metrics-port={{ .Values.besu.metrics.port }}
+    {{- end }}
+
+    # P2P configuration
+    p2p-host="{{ .Values.besu.p2p.host }}"
+    p2p-port={{ .Values.besu.p2p.port }}
+
+    # Data path
+    data-path="/opt/besu/data"
+
+    # Logging
+    logging="INFO"
